@@ -39,11 +39,13 @@ uvx csv-quality-gate==0.4.0 structure --example valid
 
 The first example splits `Portland, OR` across two fields and exits 2.
 Quoting the city keeps it in one field and the second example exits 0.
-Try your own file locally or make a review for a teammate.
+With [uv](https://docs.astral.sh/uv/) installed, replace `cities.csv` with
+your own file. The first command shows local diagnostics. The second
+prints a Markdown review you can inspect before sharing.
 
 ```sh
-csv-quality-gate structure cities.csv
-csv-quality-gate structure --review cities.csv
+uvx csv-quality-gate==0.4.0 structure cities.csv
+uvx csv-quality-gate==0.4.0 structure --review cities.csv
 ```
 
 The review contains file counts by issue and, where available, commands
@@ -68,7 +70,7 @@ profile checks for files that need them.
 
 ```yaml
 repos:
-  - repo: https://github.com/hermes-labs-ai/csv-quality-gate
+  - repo: https://github.com/roli-lpci/csv-quality-gate
     rev: v0.4.0
     hooks:
       - id: csv-table-structure
