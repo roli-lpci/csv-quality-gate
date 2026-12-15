@@ -13,6 +13,8 @@ Do not use when:
 - You need a full data quality platform with lineage, profiling, or schema inference.
 
 Command:
+- `csv-quality-gate structure table.csv` checks header names and record widths without requiring company data (hook id `csv-table-structure`).
+- `csv-quality-gate structure --review table.csv` prints counts and synthetic replay commands without paths or original data.
 - `csv-quality-gate check leads.csv`
 - `csv-quality-gate check leads.csv --profile outreach`
 - `csv-quality-gate check leads.csv --json`

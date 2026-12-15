@@ -167,7 +167,13 @@ def test_gemini_extension_install_discovers_the_skill(tmp_path):
     env = {"HOME": str(home), "GEMINI_API_KEY": "placeholder-not-a-key",
            "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
 
-    install = _run(["gemini", "extensions", "install", str(pkg), "--consent"], env)
+    # Recent Gemini versions also ask about the local source folder. Only
+    # confirm the test-created, skills-only fixture inside the disposable HOME.
+    assert set(_json(pkg / "gemini-extension.json")) == {"name", "version", "description"}
+    install = subprocess.run(
+        ["gemini", "extensions", "install", str(pkg), "--consent"],
+        input="y\n", text=True, capture_output=True, env=env, cwd=home, timeout=120,
+    )
     assert install.returncode == 0, f"{install.stdout}\n{install.stderr}"
     skills = _run(["gemini", "skills", "list"], env)
     assert skills.returncode == 0, skills.stderr

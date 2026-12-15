@@ -7,6 +7,7 @@ csv-quality-gate is a command-line data quality gate that runs CSV preflight val
 - Validates one or more CSV files before a batch pipeline runs.
 - Checks required columns, empty files, empty critical fields, duplicate rates, and (outreach profile or custom config) suspicious values.
 - Points every rate-based issue at affected line numbers (bounded, never cell values).
+- Use `structure` or hook `csv-table-structure` for headered UTF-8 CSVs with arbitrary column names. It checks header uniqueness and row widths. `structure --review` prints counts and synthetic replay commands without paths, headers, lines or data. Preserve any required profile checks.
 - Returns `pass`, `warn`, or `fail` with exit codes `0`, `1`, and `2`.
 - Accepts project-specific profiles from a TOML/JSON file via `--config`.
 
