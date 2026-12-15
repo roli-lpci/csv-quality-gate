@@ -88,7 +88,7 @@ As a pre-commit hook, limit the hook to the dataset:
 ```yaml
 repos:
   - repo: https://github.com/hermes-labs-ai/csv-quality-gate
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: csv-quality-gate
         args: [--config, csv-quality-gate.toml, --profile, promptfoo]

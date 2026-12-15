@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-15
+
+- Added `structure` and the `csv-table-structure` hook for headered tables
+  without a prescribed schema. The opt-in `--review` prints aggregate counts
+  and commands for synthetic examples. Existing `check` profiles are unchanged.
+
 - The composite GitHub Action now accepts newline-separated `csv-paths` for a
   batch check. `csv-path` remains supported for one file; exactly one path input
   is required. Batch receipts are JSON arrays and retain the CLI's worst-status

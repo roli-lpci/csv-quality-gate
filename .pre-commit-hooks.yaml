@@ -2,7 +2,7 @@
 # Usage in a project's .pre-commit-config.yaml:
 #
 #   - repo: https://github.com/hermes-labs-ai/csv-quality-gate
-#     rev: v0.3.1
+#     rev: v0.4.0
 #     hooks:
 #       - id: csv-quality-gate
 #         args: [--profile, outreach]
@@ -14,6 +14,14 @@
   name: csv-quality-gate
   description: CSV preflight validation (pass / warn / fail) on staged CSV files.
   entry: csv-quality-gate check
+  language: python
+  types: [csv]
+  require_serial: true
+  minimum_pre_commit_version: "2.9.0"
+- id: csv-table-structure
+  name: CSV table structure
+  description: Check header names and record widths without assuming a business schema.
+  entry: csv-quality-gate structure --
   language: python
   types: [csv]
   require_serial: true

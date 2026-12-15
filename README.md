@@ -27,6 +27,53 @@ The problems it is built for:
 - "Our CSVs have `email` and `order_id`, not `company`."
 - "I want CSV preflight validation, not a whole data platform."
 
+## Check a table without a company column
+
+Use `structure` for a headered, comma-separated UTF-8 file. The default
+`check` command expects company data. Keep using it for business rules.
+
+```sh
+uvx csv-quality-gate==0.4.0 structure --example wide
+uvx csv-quality-gate==0.4.0 structure --example valid
+```
+
+The first example splits `Portland, OR` across two fields and exits 2.
+Quoting the city keeps it in one field and the second example exits 0.
+Try your own file locally or make a review for a teammate.
+
+```sh
+csv-quality-gate structure cities.csv
+csv-quality-gate structure --review cities.csv
+```
+
+The review contains file counts by issue and, where available, commands
+for built-in examples. It excludes paths, column names, values and line
+numbers. Check the counts before sharing. Replaying an example demonstrates
+a failure category. It cannot verify anyone's original file.
+
+Text and `--json` include local paths and bounded evidence for uneven rows.
+Line numbers refer to the last physical line of each record. Blank lines
+between records are skipped. The header names must be nonempty and distinct
+after trimming, with case preserved. At least one data record must exist.
+Empty fields are allowed. Parsing uses Python's strict CSV reader with its
+field size limit. A parse or read failure can leave a partial row count.
+These checks do not detect a wrong delimiter, a missing business column
+or incorrect values.
+
+### Use the structure check on staged files
+
+For mixed tables, including CSVs detected by `pc-init`, use this hook
+instead of the company-specific hook. Keep any intentionally configured
+profile checks for files that need them.
+
+```yaml
+repos:
+  - repo: https://github.com/hermes-labs-ai/csv-quality-gate
+    rev: v0.4.0
+    hooks:
+      - id: csv-table-structure
+```
+
 ## Quickstart (60 seconds)
 
 ```bash
@@ -103,7 +150,7 @@ What each host reads:
 
 Installing the skill does not install the Python package. The skill uses an
 installed `csv-quality-gate` or runs the pinned release with
-`uvx csv-quality-gate==0.3.1`.
+`uvx csv-quality-gate==0.4.0`.
 
 ## Usage
 
@@ -262,7 +309,7 @@ your `.pre-commit-config.yaml` (full example in
 ```yaml
 repos:
   - repo: https://github.com/hermes-labs-ai/csv-quality-gate
-    rev: v0.3.1
+    rev: v0.4.0
     hooks:
       - id: csv-quality-gate
         args: [--profile, outreach]

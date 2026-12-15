@@ -6,6 +6,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
 from pathlib import Path
 
+from . import structure
 from .models import GateResult, Issue, Severity, Status
 from .profiles import ConfigError, Profile, get_profile, load_config
 from .report import exit_code, to_json, to_json_many, to_text, to_text_many
@@ -29,6 +30,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    structure.configure(subparsers.add_parser(
+        "structure", help="check headers and record widths without a company column"
+    ))
     check = subparsers.add_parser("check", help="run batch CSV quality checks on one or more files")
     check.add_argument("csv_path", nargs="+", help="path(s) to the csv file(s) to validate")
     check.add_argument(
@@ -102,6 +106,9 @@ def main(argv: list[str] | None = None) -> int:
     unknown = [item for item in extras if item.startswith("-")]
     if unknown:
         parser.error(f"unrecognized arguments: {' '.join(unknown)}")
+    if args.command == "structure":
+        args.paths.extend(Path(item) for item in extras)
+        return structure.run(args, parser)
     paths = [Path(item) for item in [*args.csv_path, *extras]]
     config: str | None = args.config
 
