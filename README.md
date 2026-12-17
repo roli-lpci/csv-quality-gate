@@ -412,7 +412,7 @@ outputs remain available even when the Action exits with a warning or failure.
 
 The unreleased Action also accepts `require-structure: true` under `with`.
 It defaults to `false`. Use a revision containing that input before enabling
-it. The published pins in these examples run the profile alone.
+it. The earlier revision pinned in these examples runs the profile alone.
 
 For a batch, use `csv-paths` with one path per line instead. Set exactly one of
 `csv-path` and `csv-paths`; the Action deliberately accepts no free-form command

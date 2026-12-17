@@ -128,3 +128,11 @@ def test_default_python_caller_can_still_handle_missing_paths(tmp_path):
     with pytest.raises(FileNotFoundError):
         validate_csv(path)
     assert validate_csv(path, require_structure=True).status == Status.FAIL
+
+
+def test_warning_does_not_round_up_to_the_fail_threshold(tmp_path):
+    path = tmp_path / "near-boundary.csv"
+    path.write_text("company\n" + "Acme\n" * 250 + "".join(f"{i}\n" for i in range(750)))
+    result = validate_csv(path)
+    assert result.status is Status.WARN
+    assert result.issues[0].message == "duplicate rate 24.9% exceeds warning threshold 10%"

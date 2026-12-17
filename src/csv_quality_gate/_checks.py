@@ -92,7 +92,7 @@ class ProfileChecks:
             # a small rate or make a threshold comparison misleading.
             value = f"{rate:.0%}"
             boundary = _percent(threshold)
-            if rate < 0.01 or value == f"{threshold:.0%}":
+            if rate < 0.01 or value in (f"{threshold:.0%}", f"{fail:.0%}", "100%"):
                 value = _percent(rate)
             comparison = "meets" if value == boundary else "exceeds"
             message = template.format(
