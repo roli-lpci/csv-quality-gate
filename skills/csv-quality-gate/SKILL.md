@@ -36,7 +36,12 @@ and sends no network requests
    - If the CSV uses other column names and the project has a config file
      (for example `csv-quality-gate.toml`), pass `--config FILE --profile NAME`.
      Do not write or loosen a config just to make a file pass; ask first.
-3. Run with JSON output so the result is unambiguous:
+3. When both structure and profile checks are requested, use `check
+   --require-structure` with the chosen profile if `check --help` lists the
+   flag. With 0.4.0 run `structure --json` first, then run the profile on
+   files that passed. If structure fails, report that profile findings are
+   unavailable until the file is repaired and checked again.
+   Run with JSON output so the result is unambiguous:
    ```
    csv-quality-gate check data/leads.csv --profile generic --json
    ```
