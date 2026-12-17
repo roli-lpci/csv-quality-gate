@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import csv
-from collections import Counter
 from io import StringIO
 from pathlib import Path
-from typing import TextIO
 
-from .models import Evidence, GateResult, Issue, Severity, Status
+from .models import GateResult, Issue, Severity, Status
 from .report import exit_code, to_json, to_json_many, to_text_many
-from .validator import DEFAULT_MAX_EXAMPLES
+from .validator import DEFAULT_MAX_EXAMPLES, MESSAGES, inspect_table
 
 # Fixed examples and fixed messages keep shared reviews independent of source text.
 EXAMPLES = {
@@ -22,56 +19,12 @@ EXAMPLES = {
     "empty": "id,city\n",
     "quotes": 'id,city\n1,"Portland\n',
 }
-MESSAGES = {
-    "wide": "more fields than the header",
-    "short": "fewer fields than the header",
-    "header": "header needs distinct, nonblank names after trimming",
-    "empty": "no data records",
-    "quotes": "CSV parsing failed (check quoting or field size)",
-    "encoding": "expected UTF-8 input",
-    "read": "could not read CSV file",
-}
-
-
-def _inspect(stream: TextIO, path: str, limit: int) -> GateResult:
-    reader = csv.reader(stream, strict=True)
-    counts: Counter[str] = Counter()
-    lines: dict[str, list[int]] = {"wide": [], "short": []}
-    issues = []
-    rows = 0
-    try:
-        header = [name.strip() for name in next(reader, [])]
-        if not header or "" in header or len(set(header)) != len(header):
-            issues.append(Issue(Severity.ERROR, MESSAGES["header"]))
-        for record in reader:
-            if not record:  # Blank physical lines between records.
-                continue
-            rows += 1
-            if len(record) == len(header):
-                continue
-            key = "wide" if len(record) > len(header) else "short"
-            counts[key] += 1
-            if len(lines[key]) < limit:
-                lines[key].append(reader.line_num)
-        if not rows:
-            issues.append(Issue(Severity.ERROR, MESSAGES["empty"]))
-    except UnicodeDecodeError:
-        issues.append(Issue(Severity.ERROR, MESSAGES["encoding"]))
-    except csv.Error:
-        issues.append(Issue(Severity.ERROR, MESSAGES["quotes"]))
-    except OSError:
-        issues.append(Issue(Severity.ERROR, MESSAGES["read"]))
-    for key, count in counts.items():
-        evidence = Evidence("*", count, tuple(lines[key]))
-        issues.append(Issue(Severity.ERROR, MESSAGES[key], evidence))
-    status = Status.FAIL if issues else Status.PASS
-    return GateResult(path, "structure", rows, issues, status)
 
 
 def check_table(path: Path, limit: int) -> GateResult:
     try:
         with path.open(encoding="utf-8-sig", newline="") as stream:
-            return _inspect(stream, str(path), limit)
+            return inspect_table(stream, str(path), limit)
     except OSError:
         issue = Issue(Severity.ERROR, MESSAGES["read"])
         return GateResult(str(path), "structure", 0, [issue], Status.FAIL)
@@ -121,7 +74,7 @@ def run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
         parser.error("--max-examples must be >= 0")
     if args.example:
         stream = StringIO(EXAMPLES[args.example])
-        results = [_inspect(stream, f"example/{args.example}.csv", args.max_examples)]
+        results = [inspect_table(stream, f"example/{args.example}.csv", args.max_examples)]
     else:
         results = [check_table(path, args.max_examples) for path in args.paths]
     if args.review:

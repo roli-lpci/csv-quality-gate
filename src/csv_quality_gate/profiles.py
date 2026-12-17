@@ -141,6 +141,8 @@ def _read_config_file(path: Path) -> Any:
         raise ConfigError(f"{path}: config file not found") from None
     except IsADirectoryError:
         raise ConfigError(f"{path}: config path is a directory") from None
+    except OSError:
+        raise ConfigError(f"{path}: could not read config file") from None
     try:
         if suffix == ".toml":
             try:

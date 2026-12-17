@@ -187,3 +187,44 @@ def test_cli_version_flag_prints_package_version():
     result = run_cli("--version")
     assert result.returncode == 0
     assert result.stdout.startswith("csv-quality-gate ")
+
+
+def test_batch_preserves_other_receipts_on_read_error(monkeypatch, capsys):
+    from csv_quality_gate.cli import main
+
+    clean = FIXTURES / "clean.csv"
+    denied = FIXTURES / "duplicates.csv"
+    original = Path.open
+
+    def open_file(path, *args, **kwargs):
+        if path == denied:
+            raise PermissionError("private diagnostic")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_file)
+    for options in ([], ["--require-structure"]):
+        assert main(["check", "--json", *options, str(denied), str(clean)]) == 2
+        captured = capsys.readouterr()
+        assert not captured.err
+        failed, passed = json.loads(captured.out)
+        assert failed["status"] == "fail"
+        assert failed["issues"] == [{"severity": "error", "message": "could not read CSV file"}]
+        assert passed["status"] == "pass"
+
+
+def test_unreadable_config_fails_each_file_without_exception_details(monkeypatch, capsys):
+    from csv_quality_gate.cli import main
+
+    def denied(path):
+        raise PermissionError("private diagnostic")
+
+    monkeypatch.setattr(Path, "read_bytes", denied)
+    assert main(["check", "a.csv", "b.csv", "--config", "rules.json", "--json"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.err
+    results = json.loads(captured.out)
+    assert [r["path"] for r in results] == ["a.csv", "b.csv"]
+    for result in results:
+        assert result["status"] == "fail"
+        message = result["issues"][0]["message"]
+        assert message == "invalid config: rules.json: could not read config file"
