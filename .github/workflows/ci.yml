@@ -150,6 +150,42 @@ jobs:
         run: |
           test "$OUTCOME" = success && test "$STATUS" = pass
           python -c "import json,sys; r=json.load(open(sys.argv[1])); assert r['profile']=='leads' and r['config'].endswith('action-config.toml'), r" "$RECEIPT"
+      - id: shifted
+        uses: ./
+        with:
+          csv-path: .github/fixtures/action-shifted.csv
+          profile: leads
+          config: .github/fixtures/action-config.toml
+      - id: strict
+        continue-on-error: true
+        uses: ./
+        with:
+          csv-path: .github/fixtures/action-shifted.csv
+          profile: leads
+          config: .github/fixtures/action-config.toml
+          require-structure: true
+      - name: Assert only the structure opt-in blocks the shifted row
+        env:
+          DEFAULT_STATUS: ${{ steps.shifted.outputs.status }}
+          OUTCOME: ${{ steps.strict.outcome }}
+          STATUS: ${{ steps.strict.outputs.status }}
+          RECEIPT: ${{ steps.strict.outputs.receipt }}
+        run: |
+          test "$DEFAULT_STATUS" = pass
+          test "$OUTCOME" = failure
+          test "$STATUS" = fail
+          python - "$RECEIPT" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1]) as receipt:
+              result = json.load(receipt)
+          assert result["profile"] == "leads" and result["config"].endswith("action-config.toml")
+          assert result["status"] == "fail"
+          (issue,) = result["issues"]
+          assert issue["message"] == "more fields than the header"
+          assert issue["evidence"] == {"column": "*", "total": 1, "rows": [3]}
+          PY
 
   # Keep the protected-branch status context stable while requiring every CI lane.
   test:

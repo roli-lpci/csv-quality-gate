@@ -15,17 +15,18 @@ Hermes Labs is an agentic infrastructure company building the reliability layer 
 
 </div>
 
-It runs batch quality checks on a CSV and returns `pass`, `warn`, or `fail` (with matching exit codes) before expensive pipeline steps burn time on bad input. It checks for missing required columns, empty files, empty critical cells, duplicate rows, and — under the `outreach` profile — suspicious company-name patterns. Teams can declare their own columns, thresholds, and patterns in a small TOML/JSON config, every issue points at the affected line numbers (never cell values), and the same gate runs as a pre-commit hook or a GitHub Action. It is stdlib-only: no third-party runtime dependencies.
+Choose the check that matches the file. All checks run locally with the Python
+standard library. Text and JSON reports include paths and can include column
+names and line numbers. Keep those reports local when the metadata is sensitive.
 
-The problems it is built for:
+| Task | Command |
+| --- | --- |
+| Check a headered CSV for uneven rows and ambiguous headers | `csv-quality-gate structure table.csv` |
+| Apply required columns, empty rates, duplicate keys and patterns | `csv-quality-gate check table.csv --config rules.toml --profile orders` |
+| Require both in one scan (unreleased) | Add [`--require-structure`](#combine-structure-and-profile-checks) to `check` |
 
-- "We keep running expensive pipeline steps on broken CSVs."
-- "A batch run fails 20 minutes in because the input CSV was junk."
-- "We only discover missing required columns after the job already started."
-- "Duplicate rows and empty contact fields keep polluting our batch runs."
-- "The gate says 12% duplicates, but which rows?"
-- "Our CSVs have `email` and `order_id`, not `company`."
-- "I want CSV preflight validation, not a whole data platform."
+Without a custom profile, `check` expects a `company` column. A profile alone can
+accept shifted fields when an unquoted comma splits a value across two columns.
 
 ## Check a table without a company column
 
@@ -119,6 +120,50 @@ The first command exits `0` with `PASS`; the second exits `2` with bounded
 line-number evidence for the broken rows. This gives a first-use check without
 creating a sample CSV or guessing which profile and config to choose.
 
+### Combine structure and profile checks
+
+**Unreleased.** From this checkout with Python 3.11 or later, try the included
+evaluation dataset. The profile requires a question and an expected result.
+The structure check also catches a missing pair of quotes around a comma.
+
+```sh
+python -m pip install .
+csv-quality-gate check --require-structure --json \
+  --config examples/promptfoo-dataset/csv-quality-gate.toml --profile promptfoo \
+  examples/promptfoo-dataset/tests.csv
+```
+
+A malformed table fails with structural issues only. Repair it and rerun to
+see profile findings. Width errors use `*` for the whole record and point to
+its last physical line. A valid table gets the usual profile result. Record
+the invocation alongside the receipt if you need to show which checks ran.
+
+In Python, use the same option on the public function. This example holds
+warnings for review before scheduling a run.
+
+```python
+from pathlib import Path
+from csv_quality_gate import Status, load_config, validate_csv
+
+folder = Path("examples/promptfoo-dataset")
+config = folder / "csv-quality-gate.toml"
+profile = load_config(config)["promptfoo"]
+result = validate_csv(folder / "tests.csv", profile=profile, config=str(config),
+                      require_structure=True)
+if result.status != Status.PASS:
+    raise SystemExit(f"Hold for review ({result.status.value})")
+```
+
+With the published 0.4.0 CLI, run `structure` first and run the profile only
+if it passes. Keep dataset-specific checks such as expected IDs or foreign
+keys in your application.
+
+```sh
+csv-quality-gate structure examples/promptfoo-dataset/tests.csv &&
+  csv-quality-gate check examples/promptfoo-dataset/tests.csv \
+    --config examples/promptfoo-dataset/csv-quality-gate.toml --profile promptfoo
+```
+
 ## Development installation
 
 For everyday use, follow the [Quickstart](#quickstart-60-seconds) above. For a
@@ -170,6 +215,7 @@ Options for `check`:
 - `--profile NAME` — a built-in profile (`generic`, `outreach`) or one declared in `--config`.
 - `--config FILE` — TOML or JSON file with project-specific profiles (see [Custom profiles](#custom-profiles)).
 - `--max-examples N` — how many affected line numbers each issue lists (default `5`; `0` keeps counts only).
+- `--require-structure` — also require the [structure checks](#check-a-table-without-a-company-column) (unreleased, off by default).
 - `--json` — machine-readable output.
 
 Several paths can be checked in one call. Text mode prints one block per file,
@@ -223,8 +269,8 @@ Rules:
 
 - Every key is optional. Without `extends`, a profile starts with no columns,
   no patterns, and the `generic` thresholds.
-- A rate of `0.0` means "any occurrence": a check with no affected rows never
-  raises an issue, so a clean file still passes.
+- Thresholds are inclusive. A rate of `0.0` means any occurrence. The gate
+  compares unrounded rates and includes the exact affected count in evidence.
 - Config is data only: column names, rates between `0` and `1`, and regex
   strings. Unknown keys, out-of-range rates, a warning rate above its fail rate,
   and invalid regexes are rejected with a precise message, and the CLI returns a
@@ -287,6 +333,9 @@ csv-quality-gate check leads.csv --json
 - The `outreach` profile is opinionated. Its suspicious-name patterns and thresholds were chosen for GTM contact lists and should not be treated as universal truth.
 - Duplicate and empty checks operate on the columns a profile names; it does not auto-detect which columns matter. Built-ins use `company` and `person_name`; use a config file for anything else.
 - Evidence is line numbers and counts only. It never quotes cell values, so it cannot tell you *what* a bad value was, only where it is.
+- The current checkout scans each file once and keeps bounded line examples.
+  Duplicate checks also retain each distinct nonempty key for that file.
+  The CSV reader still needs space for the current record.
 - It validates each CSV file independently and assumes UTF-8 (BOM-tolerant), comma-separated input.
 - It is not a data quality platform: no lineage, no profiling reports, no schema inference, no row-level remediation.
 
@@ -345,13 +394,13 @@ the default `generic` profile (try-repo cannot pass hook `args`).
 ## CI / GitHub Actions
 
 Use this repository directly as a composite Action. It installs the packaged CLI,
-runs the selected profile, and always writes a JSON receipt at
+runs the selected profile, and writes a JSON validation receipt at
 `$GITHUB_WORKSPACE/csv-quality-gate-receipt.json`. The `status` and `receipt`
 outputs remain available even when the Action exits with a warning or failure.
 
 ```yaml
 - id: csv_gate
-  uses: hermes-labs-ai/csv-quality-gate@0b7bf4635b2db468620855e577cd0d9f09f09ec7 # hardened current main; annotations + batch
+  uses: hermes-labs-ai/csv-quality-gate@0b7bf4635b2db468620855e577cd0d9f09f09ec7 # pinned revision, annotations + batch
   with:
     csv-path: data/leads.csv
     profile: leads
@@ -361,13 +410,17 @@ outputs remain available even when the Action exits with a warning or failure.
 - run: echo "${{ steps.csv_gate.outputs.status }}"
 ```
 
+The unreleased Action also accepts `require-structure: true` under `with`.
+It defaults to `false`. Use a revision containing that input before enabling
+it. The earlier revision pinned in these examples runs the profile alone.
+
 For a batch, use `csv-paths` with one path per line instead. Set exactly one of
 `csv-path` and `csv-paths`; the Action deliberately accepts no free-form command
 or shell arguments.
 
 ```yaml
 - id: csv_gate_batch
-  uses: hermes-labs-ai/csv-quality-gate@0b7bf4635b2db468620855e577cd0d9f09f09ec7 # hardened current main; batch support
+  uses: hermes-labs-ai/csv-quality-gate@0b7bf4635b2db468620855e577cd0d9f09f09ec7 # pinned revision, batch support
   with:
     csv-paths: |
       data/leads.csv
@@ -379,8 +432,8 @@ The single-file receipt remains a JSON object. A batch receipt is a JSON array
 in the same order as `csv-paths`, and its status and exit code reflect the worst
 file. The Action
 returns the same exit codes as the CLI: `0` for pass, `1` for warn, and `2` for
-fail. The receipt contains the same bounded evidence as `--json`, so it is safe
-to upload as a workflow artifact.
+fail. Review file paths, config paths, column names and issue messages before
+uploading the JSON receipt as a workflow artifact.
 Use `continue-on-error: true` on a calling step if your workflow needs to inspect
 warning or failure outputs before deciding how to proceed.
 

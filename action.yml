@@ -28,6 +28,12 @@ inputs:
       project-specific profiles under [profiles]. Leave empty to use built-ins only.
     required: false
     default: ""
+  require-structure:
+    description: >-
+      Set to "true" to require valid CSV headers, quoting and record widths
+      in addition to the selected profile.
+    required: false
+    default: "false"
   summary:
     description: >-
       Write an opt-in value-only validation summary to the GitHub Actions job
@@ -79,6 +85,7 @@ runs:
         CSV_QUALITY_GATE_PATHS: ${{ inputs.csv-paths }}
         CSV_QUALITY_GATE_PROFILE: ${{ inputs.profile }}
         CSV_QUALITY_GATE_CONFIG: ${{ inputs.config }}
+        CSV_QUALITY_GATE_REQUIRE_STRUCTURE: ${{ inputs.require-structure }}
         CSV_QUALITY_GATE_SUMMARY: ${{ inputs.summary }}
         CSV_QUALITY_GATE_SUMMARY_COLUMNS: ${{ inputs.summary-columns }}
         CSV_QUALITY_GATE_ANNOTATE: ${{ inputs.annotate }}
@@ -104,6 +111,11 @@ runs:
         if [ -n "$CSV_QUALITY_GATE_CONFIG" ]; then
           args+=(--config "$CSV_QUALITY_GATE_CONFIG")
         fi
+        case "$CSV_QUALITY_GATE_REQUIRE_STRUCTURE" in
+          true) args+=(--require-structure) ;;
+          false) ;;
+          *) echo "require-structure must be true or false." >&2; exit 2 ;;
+        esac
         set +e
         csv-quality-gate "${args[@]}" -- "${paths[@]}" > "$receipt"
         code=$?

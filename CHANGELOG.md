@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `check --require-structure`, Python `validate_csv(..., require_structure=True)`
+  and the Action input `require-structure: true` check table structure and
+  profile rules in one scan. Structural failures suppress unreliable profile
+  findings. Profile-only validation remains the default.
+- Profile checks retain bounded evidence and distinct duplicate keys instead
+  of storing every record. Small rates and threshold ties now display more
+  accurately. Thresholds and exit codes are unchanged.
+- Unreadable CSV or config files now produce CLI failure receipts even
+  when a read fails after the initial path checks.
+
 ## 0.4.0 - 2026-12-15
 
 - Added `structure` and the `csv-table-structure` hook for headered tables

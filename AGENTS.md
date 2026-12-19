@@ -17,6 +17,7 @@ csv-quality-gate is a command-line data quality gate that runs CSV preflight val
 - Checks required columns, empty files, empty critical fields, duplicate rates, and (outreach profile or custom config) suspicious values.
 - Points every rate-based issue at affected line numbers (bounded to line numbers and counts).
 - Use `structure` or hook `csv-table-structure` for headered UTF-8 CSVs with arbitrary column names. It checks header uniqueness and row widths. `structure --review` prints counts and synthetic replay commands without paths, headers, lines or data. Preserve any required profile checks.
+- When both checks are needed, use `check --require-structure` with the selected profile if listed by `check --help`. With 0.4.0 use `structure` first, then `check` on passing files. A structural failure obscures column meaning. Fix the shape and rerun before interpreting profile rates.
 - Returns `pass`, `warn`, or `fail` with exit codes `0`, `1`, and `2`.
 - Accepts project-specific profiles from a TOML/JSON file via `--config`.
 

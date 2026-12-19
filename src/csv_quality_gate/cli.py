@@ -10,7 +10,7 @@ from . import structure
 from .models import GateResult, Issue, Severity, Status
 from .profiles import ConfigError, Profile, get_profile, load_config
 from .report import exit_code, to_json, to_json_many, to_text, to_text_many
-from .validator import DEFAULT_MAX_EXAMPLES, validate_csv
+from .validator import DEFAULT_MAX_EXAMPLES, MESSAGES, validate_csv
 
 
 def _package_version() -> str:
@@ -56,6 +56,12 @@ def build_parser() -> argparse.ArgumentParser:
             f"(default {DEFAULT_MAX_EXAMPLES}; 0 lists none)"
         ),
     )
+    check.add_argument(
+        "--require-structure",
+        action="store_true",
+        help="require a valid header, strict CSV parsing and matching row widths before "
+             "reporting profile findings",
+    )
     check.add_argument("--json", action="store_true", help="emit machine-readable JSON output")
     return parser
 
@@ -88,14 +94,21 @@ def _check_one(
     error: str | None,
     max_examples: int,
     config: str | None,
+    require_structure: bool,
 ) -> GateResult:
     if profile is None:
         return _error_result(path, profile_name, error or "no profile resolved", config)
-    if not path.exists():
-        return _error_result(path, profile_name, f"file not found: {path}", config)
-    if not path.is_file():
-        return _error_result(path, profile_name, f"path is not a file: {path}", config)
-    return validate_csv(path, profile=profile, max_examples=max_examples, config=config)
+    try:
+        if not path.exists():
+            return _error_result(path, profile_name, f"file not found: {path}", config)
+        if not path.is_file():
+            return _error_result(path, profile_name, f"path is not a file: {path}", config)
+        return validate_csv(
+            path, profile=profile, max_examples=max_examples, config=config,
+            require_structure=require_structure,
+        )
+    except OSError:
+        return _error_result(path, profile_name, MESSAGES["read"], config)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -125,7 +138,9 @@ def main(argv: list[str] | None = None) -> int:
         error = str(exc)
 
     results = [
-        _check_one(path, profile, args.profile, error, args.max_examples, config)
+        _check_one(
+            path, profile, args.profile, error, args.max_examples, config, args.require_structure
+        )
         for path in paths
     ]
 

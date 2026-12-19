@@ -91,3 +91,48 @@ def test_builtin_messages_unchanged_for_v0_2_fixtures():
         i.message
         for i in validate_csv(FIXTURES / "junk_companies.csv", profile_name="outreach").issues
     ] == ["suspicious company rate is 100%"]
+
+
+def test_small_rates_and_inclusive_thresholds(tmp_path):
+    from dataclasses import replace
+
+    from csv_quality_gate.profiles import PROFILES
+
+    path = tmp_path / "shipments.csv"
+    path.write_text(
+        "company,city\n" + "".join(f"{i},City\n" for i in range(999)) + "0,\n"
+    )
+    profile = replace(
+        PROFILES["generic"], critical_columns=("city",), empty_warning_rate=0.0,
+        duplicate_warning_rate=0.0009, duplicate_fail_rate=0.001,
+        suspicious_column="company", suspicious_patterns=("^998$",),
+        suspicious_warning_rate=0.0,
+    )
+    result = validate_csv(path, profile=profile, require_structure=True)
+    assert result.status == Status.FAIL
+    assert [issue.message for issue in result.issues] == [
+        "empty rate for city is 0.1%, exceeds warning threshold 0%",
+        "duplicate rate 0.1% meets fail threshold 0.1%",
+        "suspicious company rate is 0.1%",
+    ]
+    just_below = replace(profile, duplicate_fail_rate=0.00101)
+    result = validate_csv(path, profile=just_below)
+    assert result.status == Status.WARN
+    assert result.issues[1].message == "duplicate rate 0.1% exceeds warning threshold 0.09%"
+
+
+def test_default_python_caller_can_still_handle_missing_paths(tmp_path):
+    import pytest
+
+    path = tmp_path / "missing.csv"
+    with pytest.raises(FileNotFoundError):
+        validate_csv(path)
+    assert validate_csv(path, require_structure=True).status == Status.FAIL
+
+
+def test_warning_does_not_round_up_to_the_fail_threshold(tmp_path):
+    path = tmp_path / "near-boundary.csv"
+    path.write_text("company\n" + "Acme\n" * 250 + "".join(f"{i}\n" for i in range(750)))
+    result = validate_csv(path)
+    assert result.status is Status.WARN
+    assert result.issues[0].message == "duplicate rate 24.9% exceeds warning threshold 10%"
